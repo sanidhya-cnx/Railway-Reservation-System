@@ -100,21 +100,59 @@ public class TrainMenu {
                 return;
             }
 
-            System.out.printf("%-12s %-24s %-18s %-18s %-12s %-10s%n",
-                    "Number", "Name", "Source", "Destination", "Seats", "Fare");
-            System.out.println("-".repeat(98));
-            for (Train train : trains) {
-                String seats = train.getAvailableSeats() + "/" + train.getTotalSeats();
-                System.out.printf("%-12s %-24s %-18s %-18s %-12s %-10s%n",
-                        train.getTrainNumber(),
-                        train.getTrainName(),
-                        train.getSourceStation(),
-                        train.getDestinationStation(),
-                        seats,
-                        train.getFare());
-            }
+            printTrainsTable(trains);
         } catch (IllegalStateException | SQLException e) {
             System.err.println("Could not list trains: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Prompts for source and destination stations and displays matching trains with seat availability.
+     */
+    public void searchTrains() {
+        System.out.println("\n-- Search Trains by Route --");
+        String source = readRequiredString("Source Station: ");
+        if (source == null) {
+            return;
+        }
+        String destination = readRequiredString("Destination Station: ");
+        if (destination == null) {
+            return;
+        }
+        if (source.equalsIgnoreCase(destination)) {
+            System.out.println("Invalid input: source and destination stations must be different.");
+            return;
+        }
+
+        try {
+            List<Train> matches = trainRepository.searchByRoute(source, destination);
+            if (matches.isEmpty()) {
+                System.out.println("No trains found from '" + source + "' to '" + destination + "'.");
+                return;
+            }
+
+            System.out.println("\nMatching trains (" + matches.size() + "):");
+            printTrainsTable(matches);
+        } catch (IllegalArgumentException | IllegalStateException | SQLException e) {
+            System.err.println("Could not search trains: " + e.getMessage());
+        }
+    }
+
+    public static void printTrainsTable(List<Train> trains) {
+        System.out.printf("%-12s %-24s %-18s %-18s %-16s %-10s%n",
+                "Number", "Name", "Source", "Destination", "Available Seats", "Fare");
+        System.out.println("-".repeat(102));
+        for (Train train : trains) {
+            String seats = train.getAvailableSeats() == 0
+                    ? "FULL (0/" + train.getTotalSeats() + ")"
+                    : train.getAvailableSeats() + "/" + train.getTotalSeats();
+            System.out.printf("%-12s %-24s %-18s %-18s %-16s %-10s%n",
+                    train.getTrainNumber(),
+                    train.getTrainName(),
+                    train.getSourceStation(),
+                    train.getDestinationStation(),
+                    seats,
+                    train.getFare());
         }
     }
 

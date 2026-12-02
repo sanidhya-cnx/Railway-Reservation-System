@@ -37,7 +37,8 @@ public class Main {
                 System.out.println();
                 System.out.println("--- Main Menu ---");
                 System.out.println("1. Train Management");
-                System.out.println("2. Check Database Connection");
+                System.out.println("2. Search Trains");
+                System.out.println("3. Check Database Connection");
                 System.out.println("0. Exit");
                 System.out.print("Choose an option: ");
 
@@ -48,7 +49,8 @@ public class Main {
 
                 switch (choice) {
                     case "1" -> trainMenu.show();
-                    case "2" -> {
+                    case "2" -> trainMenu.searchTrains();
+                    case "3" -> {
                         if (DatabaseConnection.testConnection()) {
                             System.out.println("Database connection check passed.");
                         } else {
@@ -59,7 +61,7 @@ public class Main {
                         System.out.println("Goodbye.");
                         return;
                     }
-                    default -> System.out.println("Invalid choice. Please enter 0-2.");
+                    default -> System.out.println("Invalid choice. Please enter 0-3.");
                 }
             }
         }
