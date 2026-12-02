@@ -65,52 +65,64 @@ public class TrainRepository {
         }
     }
 
+    private static final String SELECT_COLUMNS = """
+            SELECT id, train_number, train_name, source_station, destination_station,
+                   total_seats, available_seats, fare, created_at, updated_at
+            FROM trains
+            """;
+
     /**
      * Returns all trains ordered by train number.
      */
     public List<Train> listAllTrains() throws SQLException {
-        String sql = """
-                SELECT id, train_number, train_name, source_station, destination_station,
-                       total_seats, available_seats, fare, created_at, updated_at
-                FROM trains
-                ORDER BY train_number
+        String sql = SELECT_COLUMNS + " ORDER BY train_number";
+
+        try (Connection conn = connectionSupplier.get();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            return readTrains(stmt);
+        }
+    }
+
+    /**
+     * Searches trains matching the given source and destination stations (case-insensitive).
+     */
+    public List<Train> searchByRoute(String sourceStation, String destinationStation) throws SQLException {
+        requireNonBlank(sourceStation, "Source station");
+        requireNonBlank(destinationStation, "Destination station");
+
+        String trimmedSource = sourceStation.trim();
+        String trimmedDestination = destinationStation.trim();
+        if (trimmedSource.equalsIgnoreCase(trimmedDestination)) {
+            throw new IllegalArgumentException("Source and destination stations must be different");
+        }
+
+        String sql = SELECT_COLUMNS + """
+                 WHERE LOWER(TRIM(source_station)) = LOWER(?)
+                   AND LOWER(TRIM(destination_station)) = LOWER(?)
+                 ORDER BY train_number
                 """;
 
-        List<Train> trains = new ArrayList<>();
         try (Connection conn = connectionSupplier.get();
-             PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            while (rs.next()) {
-                trains.add(mapRow(rs));
-            }
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, trimmedSource);
+            stmt.setString(2, trimmedDestination);
+            return readTrains(stmt);
         }
-        return trains;
     }
 
     /**
      * Finds a train by its unique train number.
      */
     public Optional<Train> findByTrainNumber(String trainNumber) throws SQLException {
-        if (trainNumber == null || trainNumber.isBlank()) {
-            throw new IllegalArgumentException("Train number must not be blank");
-        }
+        requireNonBlank(trainNumber, "Train number");
 
-        String sql = """
-                SELECT id, train_number, train_name, source_station, destination_station,
-                       total_seats, available_seats, fare, created_at, updated_at
-                FROM trains
-                WHERE train_number = ?
-                """;
+        String sql = SELECT_COLUMNS + " WHERE train_number = ?";
 
         try (Connection conn = connectionSupplier.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, trainNumber.trim());
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return Optional.of(mapRow(rs));
-                }
-                return Optional.empty();
-            }
+            List<Train> results = readTrains(stmt);
+            return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
         }
     }
 
@@ -168,6 +180,16 @@ public class TrainRepository {
         stmt.setInt(5, train.getTotalSeats());
         stmt.setInt(6, train.getAvailableSeats());
         stmt.setBigDecimal(7, train.getFare());
+    }
+
+    private static List<Train> readTrains(PreparedStatement stmt) throws SQLException {
+        List<Train> trains = new ArrayList<>();
+        try (ResultSet rs = stmt.executeQuery()) {
+            while (rs.next()) {
+                trains.add(mapRow(rs));
+            }
+        }
+        return trains;
     }
 
     private static Train mapRow(ResultSet rs) throws SQLException {
