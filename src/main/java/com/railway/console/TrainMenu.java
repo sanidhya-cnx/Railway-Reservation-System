@@ -51,27 +51,27 @@ public class TrainMenu {
 
     private void addTrain() {
         System.out.println("\n-- Add New Train --");
-        String trainNumber = readRequiredString("Train Number (e.g. 12951): ");
+        String trainNumber = ConsoleInput.readRequiredString(scanner, "Train Number (e.g. 12951): ");
         if (trainNumber == null) {
             return;
         }
-        String trainName = readRequiredString("Train Name: ");
+        String trainName = ConsoleInput.readRequiredString(scanner, "Train Name: ");
         if (trainName == null) {
             return;
         }
-        String source = readRequiredString("Source Station: ");
+        String source = ConsoleInput.readRequiredString(scanner, "Source Station: ");
         if (source == null) {
             return;
         }
-        String destination = readRequiredString("Destination Station: ");
+        String destination = ConsoleInput.readRequiredString(scanner, "Destination Station: ");
         if (destination == null) {
             return;
         }
-        Integer totalSeats = readInt("Total Seats: ", null, 1, Integer.MAX_VALUE);
+        Integer totalSeats = ConsoleInput.readInt(scanner, "Total Seats: ", null, 1, Integer.MAX_VALUE);
         if (totalSeats == null) {
             return;
         }
-        BigDecimal fare = readDecimal("Fare: ", null);
+        BigDecimal fare = ConsoleInput.readDecimal(scanner, "Fare: ", null);
         if (fare == null) {
             return;
         }
@@ -105,11 +105,11 @@ public class TrainMenu {
 
     public void searchTrains() {
         System.out.println("\n-- Search Trains by Route --");
-        String source = readRequiredString("Source Station: ");
+        String source = ConsoleInput.readRequiredString(scanner, "Source Station: ");
         if (source == null) {
             return;
         }
-        String destination = readRequiredString("Destination Station: ");
+        String destination = ConsoleInput.readRequiredString(scanner, "Destination Station: ");
         if (destination == null) {
             return;
         }
@@ -152,7 +152,7 @@ public class TrainMenu {
 
     private void updateTrain() {
         System.out.println("\n-- Update Train --");
-        String trainNumber = readRequiredString("Enter Train Number to update: ");
+        String trainNumber = ConsoleInput.readRequiredString(scanner, "Enter Train Number to update: ");
         if (trainNumber == null) {
             return;
         }
@@ -167,30 +167,30 @@ public class TrainMenu {
             Train train = found.get();
             System.out.println("Press Enter to keep the current value shown in brackets.");
 
-            String name = readStringWithDefault("Train Name", train.getTrainName());
+            String name = ConsoleInput.readStringWithDefault(scanner, "Train Name", train.getTrainName());
             if (name == null) {
                 return;
             }
-            String source = readStringWithDefault("Source Station", train.getSourceStation());
+            String source = ConsoleInput.readStringWithDefault(scanner, "Source Station", train.getSourceStation());
             if (source == null) {
                 return;
             }
-            String destination = readStringWithDefault("Destination Station", train.getDestinationStation());
+            String destination = ConsoleInput.readStringWithDefault(scanner, "Destination Station", train.getDestinationStation());
             if (destination == null) {
                 return;
             }
-            Integer totalSeats = readInt("Total Seats [" + train.getTotalSeats() + "]: ",
+            Integer totalSeats = ConsoleInput.readInt(scanner, "Total Seats [" + train.getTotalSeats() + "]: ",
                     train.getTotalSeats(), 1, Integer.MAX_VALUE);
             if (totalSeats == null) {
                 return;
             }
             int defaultAvailable = Math.min(train.getAvailableSeats(), totalSeats);
-            Integer availableSeats = readInt("Available Seats [" + defaultAvailable + "]: ",
+            Integer availableSeats = ConsoleInput.readInt(scanner, "Available Seats [" + defaultAvailable + "]: ",
                     defaultAvailable, 0, totalSeats);
             if (availableSeats == null) {
                 return;
             }
-            BigDecimal fare = readDecimal("Fare [" + train.getFare() + "]: ", train.getFare());
+            BigDecimal fare = ConsoleInput.readDecimal(scanner, "Fare [" + train.getFare() + "]: ", train.getFare());
             if (fare == null) {
                 return;
             }
@@ -214,7 +214,7 @@ public class TrainMenu {
 
     private void removeTrain() {
         System.out.println("\n-- Remove Train --");
-        String trainNumber = readRequiredString("Enter Train Number to remove: ");
+        String trainNumber = ConsoleInput.readRequiredString(scanner, "Enter Train Number to remove: ");
         if (trainNumber == null) {
             return;
         }
@@ -248,73 +248,6 @@ public class TrainMenu {
                     + "' because existing bookings reference it.");
         } catch (IllegalArgumentException | IllegalStateException | SQLException e) {
             System.err.println("Could not remove train: " + e.getMessage());
-        }
-    }
-
-    private String readRequiredString(String prompt) {
-        while (true) {
-            System.out.print(prompt);
-            if (!scanner.hasNextLine()) {
-                return null;
-            }
-            String input = scanner.nextLine().trim();
-            if (!input.isEmpty()) {
-                return input;
-            }
-            System.out.println("Value must not be empty.");
-        }
-    }
-
-    private String readStringWithDefault(String label, String currentValue) {
-        System.out.print(label + " [" + currentValue + "]: ");
-        if (!scanner.hasNextLine()) {
-            return null;
-        }
-        String input = scanner.nextLine().trim();
-        return input.isEmpty() ? currentValue : input;
-    }
-
-    private Integer readInt(String prompt, Integer defaultValue, int min, int max) {
-        while (true) {
-            System.out.print(prompt);
-            if (!scanner.hasNextLine()) {
-                return null;
-            }
-            String input = scanner.nextLine().trim();
-            if (input.isEmpty() && defaultValue != null) {
-                return defaultValue;
-            }
-            try {
-                int value = Integer.parseInt(input);
-                if (value >= min && value <= max) {
-                    return value;
-                }
-                System.out.println("Please enter a number between " + min + " and " + max + ".");
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid whole number. Please try again.");
-            }
-        }
-    }
-
-    private BigDecimal readDecimal(String prompt, BigDecimal defaultValue) {
-        while (true) {
-            System.out.print(prompt);
-            if (!scanner.hasNextLine()) {
-                return null;
-            }
-            String input = scanner.nextLine().trim();
-            if (input.isEmpty() && defaultValue != null) {
-                return defaultValue;
-            }
-            try {
-                BigDecimal value = new BigDecimal(input);
-                if (value.compareTo(BigDecimal.ZERO) >= 0) {
-                    return value;
-                }
-                System.out.println("Fare must be 0 or greater.");
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid amount. Please try again.");
-            }
         }
     }
 }

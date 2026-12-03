@@ -1,7 +1,9 @@
 package com.railway;
 
+import com.railway.console.PassengerMenu;
 import com.railway.console.TrainMenu;
 import com.railway.db.DatabaseConnection;
+import com.railway.repository.PassengerRepository;
 import com.railway.repository.TrainRepository;
 
 import java.util.Scanner;
@@ -27,15 +29,18 @@ public class Main {
 
     private static void runConsoleMenu() {
         TrainRepository trainRepository = new TrainRepository();
+        PassengerRepository passengerRepository = new PassengerRepository();
         try (Scanner scanner = new Scanner(System.in)) {
             TrainMenu trainMenu = new TrainMenu(scanner, trainRepository);
+            PassengerMenu passengerMenu = new PassengerMenu(scanner, passengerRepository);
 
             while (true) {
                 System.out.println();
                 System.out.println("--- Main Menu ---");
                 System.out.println("1. Train Management");
                 System.out.println("2. Search Trains");
-                System.out.println("3. Check Database Connection");
+                System.out.println("3. Passenger Management");
+                System.out.println("4. Check Database Connection");
                 System.out.println("0. Exit");
                 System.out.print("Choose an option: ");
 
@@ -47,7 +52,8 @@ public class Main {
                 switch (choice) {
                     case "1" -> trainMenu.show();
                     case "2" -> trainMenu.searchTrains();
-                    case "3" -> {
+                    case "3" -> passengerMenu.show();
+                    case "4" -> {
                         if (DatabaseConnection.testConnection()) {
                             System.out.println("Database connection check passed.");
                         } else {
@@ -58,7 +64,7 @@ public class Main {
                         System.out.println("Goodbye.");
                         return;
                     }
-                    default -> System.out.println("Invalid choice. Please enter 0-3.");
+                    default -> System.out.println("Invalid choice. Please enter 0-4.");
                 }
             }
         }
