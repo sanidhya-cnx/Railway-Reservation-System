@@ -193,10 +193,13 @@ public class TrainRepository {
         if (requireId && (train.getId() == null || train.getId() <= 0)) {
             throw new IllegalArgumentException("Valid train ID is required for update");
         }
-        requireNonBlank(train.getTrainNumber(), "Train number");
-        requireNonBlank(train.getTrainName(), "Train name");
-        requireNonBlank(train.getSourceStation(), "Source station");
-        requireNonBlank(train.getDestinationStation(), "Destination station");
+        requireText(train.getTrainNumber(), "Train number", 20);
+        requireText(train.getTrainName(), "Train name", 100);
+        requireText(train.getSourceStation(), "Source station", 100);
+        requireText(train.getDestinationStation(), "Destination station", 100);
+        if (train.getSourceStation().trim().equalsIgnoreCase(train.getDestinationStation().trim())) {
+            throw new IllegalArgumentException("Source and destination stations must be different");
+        }
         if (train.getTotalSeats() <= 0) {
             throw new IllegalArgumentException("Total seats must be greater than 0");
         }
@@ -211,6 +214,13 @@ public class TrainRepository {
     private static void requireNonBlank(String value, String fieldName) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+    }
+
+    private static void requireText(String value, String fieldName, int maxLength) {
+        requireNonBlank(value, fieldName);
+        if (value.trim().length() > maxLength) {
+            throw new IllegalArgumentException(fieldName + " must not exceed " + maxLength + " characters");
         }
     }
 }

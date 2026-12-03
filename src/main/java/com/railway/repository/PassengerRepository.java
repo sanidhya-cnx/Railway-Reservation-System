@@ -103,18 +103,25 @@ public class PassengerRepository {
         if (passenger == null) {
             throw new IllegalArgumentException("Passenger must not be null");
         }
-        requireNonBlank(passenger.getFullName(), "Full name");
+        requireText(passenger.getFullName(), "Full name", 100);
         if (passenger.getAge() <= 0 || passenger.getAge() > 150) {
             throw new IllegalArgumentException("Age must be between 1 and 150");
         }
-        requireNonBlank(passenger.getGender(), "Gender");
-        requireNonBlank(passenger.getEmail(), "Email");
+        requireText(passenger.getGender(), "Gender", 20);
+        requireText(passenger.getEmail(), "Email", 150);
         if (!EMAIL_PATTERN.matcher(passenger.getEmail().trim()).matches()) {
             throw new IllegalArgumentException("Invalid email format");
         }
-        requireNonBlank(passenger.getPhone(), "Phone");
+        requireText(passenger.getPhone(), "Phone", 20);
         if (!PHONE_PATTERN.matcher(passenger.getPhone().trim()).matches()) {
             throw new IllegalArgumentException("Invalid phone number (expected 7-20 digits/characters)");
+        }
+    }
+
+    private static void requireText(String value, String fieldName, int maxLength) {
+        requireNonBlank(value, fieldName);
+        if (value.trim().length() > maxLength) {
+            throw new IllegalArgumentException(fieldName + " must not exceed " + maxLength + " characters");
         }
     }
 
