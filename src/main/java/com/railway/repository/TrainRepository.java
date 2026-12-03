@@ -15,9 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * JDBC repository for managing {@link Train} records in MySQL.
- */
 public class TrainRepository {
 
     @FunctionalInterface
@@ -38,9 +35,6 @@ public class TrainRepository {
         this.connectionSupplier = connectionSupplier;
     }
 
-    /**
-     * Inserts a new train record and populates its generated database ID.
-     */
     public Train addTrain(Train train) throws SQLException {
         validateTrain(train, false);
 
@@ -71,9 +65,6 @@ public class TrainRepository {
             FROM trains
             """;
 
-    /**
-     * Returns all trains ordered by train number.
-     */
     public List<Train> listAllTrains() throws SQLException {
         String sql = SELECT_COLUMNS + " ORDER BY train_number";
 
@@ -83,9 +74,6 @@ public class TrainRepository {
         }
     }
 
-    /**
-     * Searches trains matching the given source and destination stations (case-insensitive).
-     */
     public List<Train> searchByRoute(String sourceStation, String destinationStation) throws SQLException {
         requireNonBlank(sourceStation, "Source station");
         requireNonBlank(destinationStation, "Destination station");
@@ -110,9 +98,6 @@ public class TrainRepository {
         }
     }
 
-    /**
-     * Finds a train by its unique train number.
-     */
     public Optional<Train> findByTrainNumber(String trainNumber) throws SQLException {
         requireNonBlank(trainNumber, "Train number");
 
@@ -126,11 +111,6 @@ public class TrainRepository {
         }
     }
 
-    /**
-     * Updates an existing train identified by {@code train.getId()}.
-     *
-     * @return {@code true} if a matching train row was updated
-     */
     public boolean updateTrain(Train train) throws SQLException {
         validateTrain(train, true);
 
@@ -154,11 +134,6 @@ public class TrainRepository {
         }
     }
 
-    /**
-     * Deletes a train by its unique train number.
-     *
-     * @return {@code true} if a matching train row was deleted
-     */
     public boolean removeTrainByNumber(String trainNumber) throws SQLException {
         if (trainNumber == null || trainNumber.isBlank()) {
             throw new IllegalArgumentException("Train number must not be blank");

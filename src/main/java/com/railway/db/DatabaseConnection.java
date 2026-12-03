@@ -4,9 +4,6 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/**
- * Provides JDBC connections to the MySQL database using environment variables.
- */
 public final class DatabaseConnection {
 
     public static final String ENV_DB_URL = "DB_URL";
@@ -18,14 +15,6 @@ public final class DatabaseConnection {
     private DatabaseConnection() {
     }
 
-    /**
-     * Opens a new JDBC connection using {@code DB_URL}, {@code DB_USER},
-     * and {@code DB_PASSWORD} environment variables.
-     *
-     * @return an active {@link Connection}
-     * @throws SQLException if connecting to the database fails
-     * @throws IllegalStateException if any required environment variable is missing
-     */
     public static Connection getConnection() throws SQLException {
         String url = requireNonBlankEnv(ENV_DB_URL);
         String user = requireNonBlankEnv(ENV_DB_USER);
@@ -34,11 +23,6 @@ public final class DatabaseConnection {
         return DriverManager.getConnection(url, user, password);
     }
 
-    /**
-     * Checks whether a valid JDBC connection can be established.
-     *
-     * @return {@code true} if the connection succeeds and is valid; {@code false} otherwise
-     */
     public static boolean testConnection() {
         try (Connection connection = getConnection()) {
             return connection.isValid(VALIDATION_TIMEOUT_SECONDS);

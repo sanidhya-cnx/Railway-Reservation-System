@@ -6,9 +6,6 @@ import com.railway.repository.TrainRepository;
 
 import java.util.Scanner;
 
-/**
- * Entry point for the Railway Reservation System console application.
- */
 public class Main {
     public static void main(String[] args) {
         System.out.println("====================================");

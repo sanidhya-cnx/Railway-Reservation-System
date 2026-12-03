@@ -3,11 +3,6 @@ package com.railway.model;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/**
- * Represents a ticket booking identified by a unique PNR.
- * {@code seatNumber} is 1-based when {@link BookingStatus#CONFIRMED}, or {@code null}
- * when {@link BookingStatus#WAITING} or {@link BookingStatus#CANCELLED}.
- */
 public class Booking {
     private Long id;
     private String pnr;

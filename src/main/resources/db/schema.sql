@@ -1,9 +1,3 @@
--- Database schema for the Railway Reservation System.
--- Representation decisions:
---   * Seats: trains track total_seats and available_seats; confirmed bookings store a 1-based seat_number (NULL when WAITING or CANCELLED).
---   * Booking status: stored as ENUM('CONFIRMED', 'WAITING', 'CANCELLED') matching BookingStatus.
---   * PNR: unique alphanumeric string up to 16 characters (e.g. PNR-XXXXXXXX).
-
 USE railway_reservation;
 
 CREATE TABLE IF NOT EXISTS trains (

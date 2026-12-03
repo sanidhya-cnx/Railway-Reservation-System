@@ -10,9 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Scanner;
 
-/**
- * Interactive console menu for managing trains (add, list, update, remove).
- */
 public class TrainMenu {
 
     private final Scanner scanner;
@@ -106,9 +103,6 @@ public class TrainMenu {
         }
     }
 
-    /**
-     * Prompts for source and destination stations and displays matching trains with seat availability.
-     */
     public void searchTrains() {
         System.out.println("\n-- Search Trains by Route --");
         String source = readRequiredString("Source Station: ");

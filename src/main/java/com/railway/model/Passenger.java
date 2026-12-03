@@ -3,9 +3,6 @@ package com.railway.model;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/**
- * Represents a registered passenger.
- */
 public class Passenger {
     private Long id;
     private String fullName;

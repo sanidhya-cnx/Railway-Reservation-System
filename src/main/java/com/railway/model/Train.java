@@ -4,9 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
-/**
- * Represents a train and its seat availability.
- */
 public class Train {
     private Long id;
     private String trainNumber;
