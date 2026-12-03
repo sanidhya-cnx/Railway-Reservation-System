@@ -9,8 +9,10 @@ public class Booking {
     private long trainId;
     private long passengerId;
     private Integer seatNumber;
+    private Integer waitlistPosition;
     private BookingStatus status;
     private LocalDateTime bookedAt;
+    private LocalDateTime cancelledAt;
 
     public Booking() {
     }
@@ -23,11 +25,19 @@ public class Booking {
         this.status = status;
     }
 
-    public Booking(Long id, String pnr, long trainId, long passengerId,
-                   Integer seatNumber, BookingStatus status, LocalDateTime bookedAt) {
+    public Booking(String pnr, long trainId, long passengerId, Integer seatNumber,
+                   Integer waitlistPosition, BookingStatus status) {
         this(pnr, trainId, passengerId, seatNumber, status);
+        this.waitlistPosition = waitlistPosition;
+    }
+
+    public Booking(Long id, String pnr, long trainId, long passengerId,
+                   Integer seatNumber, Integer waitlistPosition, BookingStatus status,
+                   LocalDateTime bookedAt, LocalDateTime cancelledAt) {
+        this(pnr, trainId, passengerId, seatNumber, waitlistPosition, status);
         this.id = id;
         this.bookedAt = bookedAt;
+        this.cancelledAt = cancelledAt;
     }
 
     public Long getId() {
@@ -70,6 +80,14 @@ public class Booking {
         this.seatNumber = seatNumber;
     }
 
+    public Integer getWaitlistPosition() {
+        return waitlistPosition;
+    }
+
+    public void setWaitlistPosition(Integer waitlistPosition) {
+        this.waitlistPosition = waitlistPosition;
+    }
+
     public BookingStatus getStatus() {
         return status;
     }
@@ -84,6 +102,14 @@ public class Booking {
 
     public void setBookedAt(LocalDateTime bookedAt) {
         this.bookedAt = bookedAt;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 
     @Override
@@ -110,8 +136,10 @@ public class Booking {
                 + ", trainId=" + trainId
                 + ", passengerId=" + passengerId
                 + ", seatNumber=" + seatNumber
+                + ", waitlistPosition=" + waitlistPosition
                 + ", status=" + status
                 + ", bookedAt=" + bookedAt
+                + ", cancelledAt=" + cancelledAt
                 + '}';
     }
 }

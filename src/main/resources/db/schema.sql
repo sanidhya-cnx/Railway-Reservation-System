@@ -34,11 +34,15 @@ CREATE TABLE IF NOT EXISTS bookings (
     train_id BIGINT NOT NULL,
     passenger_id BIGINT NOT NULL,
     seat_number INT NULL,
+    waitlist_position INT NULL,
     status ENUM('CONFIRMED', 'WAITING', 'CANCELLED') NOT NULL,
     booked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cancelled_at TIMESTAMP NULL,
     CONSTRAINT fk_bookings_train FOREIGN KEY (train_id) REFERENCES trains(id) ON DELETE RESTRICT,
     CONSTRAINT fk_bookings_passenger FOREIGN KEY (passenger_id) REFERENCES passengers(id) ON DELETE RESTRICT,
     CONSTRAINT chk_bookings_seat_number CHECK (seat_number IS NULL OR seat_number > 0),
-    INDEX idx_bookings_train_status (train_id, status, booked_at),
+    CONSTRAINT chk_bookings_waitlist_position CHECK (waitlist_position IS NULL OR waitlist_position > 0),
+    UNIQUE KEY uq_bookings_train_seat (train_id, seat_number),
+    INDEX idx_bookings_train_status (train_id, status, id),
     INDEX idx_bookings_passenger (passenger_id, booked_at)
 ) ENGINE=InnoDB;

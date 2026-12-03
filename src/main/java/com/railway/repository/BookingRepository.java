@@ -22,7 +22,8 @@ import java.util.Set;
 public class BookingRepository {
 
     private static final String DETAILS_SELECT = """
-            SELECT b.id AS booking_id, b.pnr, b.status, b.seat_number, b.booked_at,
+            SELECT b.id AS booking_id, b.pnr, b.status, b.seat_number, b.waitlist_position,
+                   b.booked_at, b.cancelled_at,
                    t.train_number, t.train_name, t.source_station, t.destination_station, t.fare,
                    p.id AS passenger_id, p.full_name AS passenger_name, p.email AS passenger_email
             FROM bookings b
@@ -45,20 +46,17 @@ public class BookingRepository {
 
     public Booking insertBooking(Connection conn, Booking booking) throws SQLException {
         String sql = """
-                INSERT INTO bookings (pnr, train_id, passenger_id, seat_number, status)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO bookings (pnr, train_id, passenger_id, seat_number, waitlist_position, status)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setString(1, booking.getPnr());
             stmt.setLong(2, booking.getTrainId());
             stmt.setLong(3, booking.getPassengerId());
-            if (booking.getSeatNumber() != null) {
-                stmt.setInt(4, booking.getSeatNumber());
-            } else {
-                stmt.setNull(4, Types.INTEGER);
-            }
-            stmt.setString(5, booking.getStatus().name());
+            setNullableInt(stmt, 4, booking.getSeatNumber());
+            setNullableInt(stmt, 5, booking.getWaitlistPosition());
+            stmt.setString(6, booking.getStatus().name());
             stmt.executeUpdate();
 
             try (ResultSet keys = stmt.getGeneratedKeys()) {
@@ -143,24 +141,54 @@ public class BookingRepository {
         return null;
     }
 
+    public int findNextWaitlistPosition(Connection conn, long trainId) throws SQLException {
+        String sql = """
+                SELECT COALESCE(MAX(waitlist_position), 0) + 1 AS next_pos
+                FROM bookings
+                WHERE train_id = ? AND status = 'WAITING'
+                """;
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, trainId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getInt("next_pos") : 1;
+            }
+        }
+    }
+
     public TrainRepository.ConnectionSupplier getConnectionSupplier() {
         return connectionSupplier;
+    }
+
+    private static void setNullableInt(PreparedStatement stmt, int index, Integer value) throws SQLException {
+        if (value != null) {
+            stmt.setInt(index, value);
+        } else {
+            stmt.setNull(index, Types.INTEGER);
+        }
+    }
+
+    private static Integer getNullableInt(ResultSet rs, String column) throws SQLException {
+        int value = rs.getInt(column);
+        return rs.wasNull() ? null : value;
+    }
+
+    private static LocalDateTime getNullableDateTime(ResultSet rs, String column) throws SQLException {
+        Timestamp ts = rs.getTimestamp(column);
+        return ts != null ? ts.toLocalDateTime() : null;
     }
 
     private static List<BookingDetails> readBookingDetails(PreparedStatement stmt) throws SQLException {
         List<BookingDetails> list = new ArrayList<>();
         try (ResultSet rs = stmt.executeQuery()) {
             while (rs.next()) {
-                int seatVal = rs.getInt("seat_number");
-                Integer seatNumber = rs.wasNull() ? null : seatVal;
-                Timestamp bookedAt = rs.getTimestamp("booked_at");
-                LocalDateTime bookedTime = bookedAt != null ? bookedAt.toLocalDateTime() : null;
                 list.add(new BookingDetails(
                         rs.getLong("booking_id"),
                         rs.getString("pnr"),
                         BookingStatus.valueOf(rs.getString("status")),
-                        seatNumber,
-                        bookedTime,
+                        getNullableInt(rs, "seat_number"),
+                        getNullableInt(rs, "waitlist_position"),
+                        getNullableDateTime(rs, "booked_at"),
+                        getNullableDateTime(rs, "cancelled_at"),
                         rs.getString("train_number"),
                         rs.getString("train_name"),
                         rs.getString("source_station"),
@@ -175,19 +203,17 @@ public class BookingRepository {
         return list;
     }
 
-    protected static Booking mapRow(ResultSet rs) throws SQLException {
-        int seatValue = rs.getInt("seat_number");
-        Integer seatNumber = rs.wasNull() ? null : seatValue;
-        Timestamp bookedAt = rs.getTimestamp("booked_at");
-        LocalDateTime bookedTime = bookedAt != null ? bookedAt.toLocalDateTime() : null;
+    public static Booking mapRow(ResultSet rs) throws SQLException {
         return new Booking(
                 rs.getLong("id"),
                 rs.getString("pnr"),
                 rs.getLong("train_id"),
                 rs.getLong("passenger_id"),
-                seatNumber,
+                getNullableInt(rs, "seat_number"),
+                getNullableInt(rs, "waitlist_position"),
                 BookingStatus.valueOf(rs.getString("status")),
-                bookedTime
+                getNullableDateTime(rs, "booked_at"),
+                getNullableDateTime(rs, "cancelled_at")
         );
     }
 }
