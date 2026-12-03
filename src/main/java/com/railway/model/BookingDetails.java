@@ -1,0 +1,21 @@
+package com.railway.model;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record BookingDetails(
+        long bookingId,
+        String pnr,
+        BookingStatus status,
+        Integer seatNumber,
+        LocalDateTime bookedAt,
+        String trainNumber,
+        String trainName,
+        String sourceStation,
+        String destinationStation,
+        BigDecimal fare,
+        long passengerId,
+        String passengerName,
+        String passengerEmail
+) {
+}
