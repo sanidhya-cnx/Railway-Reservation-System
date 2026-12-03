@@ -83,10 +83,10 @@ public class BookingRepository {
             throw new IllegalArgumentException("PNR must not be blank");
         }
 
-        String sql = DETAILS_SELECT + " WHERE UPPER(TRIM(b.pnr)) = UPPER(?)";
+        String sql = DETAILS_SELECT + " WHERE b.pnr = ?";
         try (Connection conn = connectionSupplier.get();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, pnr.trim());
+            stmt.setString(1, pnr.trim().toUpperCase());
             List<BookingDetails> results = readBookingDetails(stmt);
             return results.isEmpty() ? Optional.empty() : Optional.of(results.get(0));
         }
@@ -123,6 +123,7 @@ public class BookingRepository {
                 SELECT seat_number
                 FROM bookings
                 WHERE train_id = ? AND status = 'CONFIRMED' AND seat_number IS NOT NULL
+                FOR UPDATE
                 """;
         Set<Integer> occupied = new HashSet<>();
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -146,6 +147,7 @@ public class BookingRepository {
                 SELECT COALESCE(MAX(waitlist_position), 0) + 1 AS next_pos
                 FROM bookings
                 WHERE train_id = ? AND status = 'WAITING'
+                FOR UPDATE
                 """;
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, trainId);

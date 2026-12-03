@@ -11,11 +11,13 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLTransactionRollbackException;
 import java.util.Optional;
 
 public class BookingService {
 
     private static final int MAX_PNR_ATTEMPTS = 10;
+    private static final int MAX_TX_RETRIES = 3;
 
     private final TrainRepository.ConnectionSupplier connectionSupplier;
     private final BookingRepository bookingRepository;
@@ -40,14 +42,15 @@ public class BookingService {
             throw new IllegalArgumentException("Train number must not be blank");
         }
 
+        String normalizedTrainNumber = trainNumber.trim();
         return executeInTransaction(conn -> {
             if (!passengerExists(conn, passengerId)) {
                 throw new IllegalArgumentException("Passenger not found with ID: " + passengerId);
             }
 
-            Train train = findTrainByNumber(conn, trainNumber.trim());
+            Train train = lockTrainByNumber(conn, normalizedTrainNumber);
             if (train == null) {
-                throw new IllegalArgumentException("Train not found with number: " + trainNumber.trim());
+                throw new IllegalArgumentException("Train not found with number: " + normalizedTrainNumber);
             }
 
             String pnr = generateUniquePnr(conn);
@@ -86,10 +89,18 @@ public class BookingService {
             throw new IllegalArgumentException("PNR must not be blank");
         }
 
+        String normalizedPnr = pnr.trim().toUpperCase();
         return executeInTransaction(conn -> {
-            Booking booking = findBookingByPnr(conn, pnr.trim());
+            Long trainId = findTrainIdForBooking(conn, normalizedPnr);
+            if (trainId == null) {
+                throw new IllegalArgumentException("Booking not found for PNR: " + normalizedPnr);
+            }
+
+            lockTrainById(conn, trainId);
+
+            Booking booking = lockBookingByPnr(conn, normalizedPnr);
             if (booking == null) {
-                throw new IllegalArgumentException("Booking not found for PNR: " + pnr.trim());
+                throw new IllegalArgumentException("Booking not found for PNR: " + normalizedPnr);
             }
             if (booking.getStatus() == BookingStatus.CANCELLED) {
                 throw new IllegalStateException("Booking " + booking.getPnr() + " is already cancelled");
@@ -111,7 +122,7 @@ public class BookingService {
             booking.setStatus(BookingStatus.CANCELLED);
             booking.setSeatNumber(null);
 
-            Booking nextWaiting = findFirstWaitingBooking(conn, booking.getTrainId());
+            Booking nextWaiting = lockFirstWaitingBooking(conn, booking.getTrainId());
             if (nextWaiting != null && freedSeat != null) {
                 Integer promotedOldPos = nextWaiting.getWaitlistPosition();
                 promoteBookingToSeat(conn, nextWaiting.getId(), freedSeat);
@@ -135,26 +146,35 @@ public class BookingService {
     }
 
     private <T> T executeInTransaction(SqlWork<T> work) throws SQLException {
-        try (Connection conn = connectionSupplier.get()) {
-            boolean previousAutoCommit = conn.getAutoCommit();
-            conn.setAutoCommit(false);
-            try {
-                T result = work.apply(conn);
-                conn.commit();
-                return result;
-            } catch (Exception e) {
-                conn.rollback();
-                if (e instanceof SQLException sqlEx) {
-                    throw sqlEx;
+        for (int attempt = 1; attempt <= MAX_TX_RETRIES; attempt++) {
+            try (Connection conn = connectionSupplier.get()) {
+                boolean previousAutoCommit = conn.getAutoCommit();
+                int previousIsolation = conn.getTransactionIsolation();
+                conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+                conn.setAutoCommit(false);
+                try {
+                    T result = work.apply(conn);
+                    conn.commit();
+                    return result;
+                } catch (Exception e) {
+                    conn.rollback();
+                    if (e instanceof SQLTransactionRollbackException && attempt < MAX_TX_RETRIES) {
+                        continue;
+                    }
+                    if (e instanceof SQLException sqlEx) {
+                        throw sqlEx;
+                    }
+                    if (e instanceof RuntimeException runtimeEx) {
+                        throw runtimeEx;
+                    }
+                    throw new SQLException("Transaction failed", e);
+                } finally {
+                    conn.setAutoCommit(previousAutoCommit);
+                    conn.setTransactionIsolation(previousIsolation);
                 }
-                if (e instanceof RuntimeException runtimeEx) {
-                    throw runtimeEx;
-                }
-                throw new SQLException("Transaction failed", e);
-            } finally {
-                conn.setAutoCommit(previousAutoCommit);
             }
         }
+        throw new SQLException("Transaction failed after retries due to concurrent contention");
     }
 
     private String generateUniquePnr(Connection conn) throws SQLException {
@@ -177,12 +197,13 @@ public class BookingService {
         }
     }
 
-    private Train findTrainByNumber(Connection conn, String trainNumber) throws SQLException {
+    private Train lockTrainByNumber(Connection conn, String trainNumber) throws SQLException {
         String sql = """
                 SELECT id, train_number, train_name, source_station, destination_station,
                        total_seats, available_seats, fare
                 FROM trains
                 WHERE train_number = ?
+                FOR UPDATE
                 """;
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, trainNumber);
@@ -205,12 +226,35 @@ public class BookingService {
         }
     }
 
-    private Booking findBookingByPnr(Connection conn, String pnr) throws SQLException {
+    private void lockTrainById(Connection conn, long trainId) throws SQLException {
+        String sql = "SELECT id FROM trains WHERE id = ? FOR UPDATE";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, trainId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) {
+                    throw new IllegalStateException("Train not found for ID: " + trainId);
+                }
+            }
+        }
+    }
+
+    private Long findTrainIdForBooking(Connection conn, String pnr) throws SQLException {
+        String sql = "SELECT train_id FROM bookings WHERE pnr = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, pnr);
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? rs.getLong("train_id") : null;
+            }
+        }
+    }
+
+    private Booking lockBookingByPnr(Connection conn, String pnr) throws SQLException {
         String sql = """
                 SELECT id, pnr, train_id, passenger_id, seat_number, waitlist_position,
                        status, booked_at, cancelled_at
                 FROM bookings
-                WHERE UPPER(TRIM(pnr)) = UPPER(?)
+                WHERE pnr = ?
+                FOR UPDATE
                 """;
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, pnr);
@@ -220,7 +264,7 @@ public class BookingService {
         }
     }
 
-    private Booking findFirstWaitingBooking(Connection conn, long trainId) throws SQLException {
+    private Booking lockFirstWaitingBooking(Connection conn, long trainId) throws SQLException {
         String sql = """
                 SELECT id, pnr, train_id, passenger_id, seat_number, waitlist_position,
                        status, booked_at, cancelled_at
@@ -228,6 +272,7 @@ public class BookingService {
                 WHERE train_id = ? AND status = 'WAITING'
                 ORDER BY id ASC
                 LIMIT 1
+                FOR UPDATE
                 """;
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, trainId);
